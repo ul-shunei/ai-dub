@@ -3,7 +3,8 @@
 // video from there. The Summary tab shows a summary of the whole video, and
 // the Rewrite tab the subtitles as readable paragraphs (also as an EPUB),
 // each made when its button is pressed. content.js in the YouTube tab does the work; this
-// connects to it and follows the active tab.
+// connects to it. Each YouTube tab has its own panel (see background.js), so
+// the panel stays with the tab it was opened on.
 const $ = (id) => document.getElementById(id);
 const FOLLOW_PAUSE = 5000; // ms the list stays put after the user scrolls it
 
@@ -27,14 +28,17 @@ async function init() {
   attach();
 }
 
-chrome.tabs.onActivated.addListener(attach);
 // The tab may still be loading, or reloaded (which drops the connection).
 setInterval(() => port || attach(), 2000);
 
 async function attach() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || (tab.id === tabId && port)) return;
-  connect(tab.id);
+  if (tabId !== null) {
+    if (!port) connect(tabId);
+    return;
+  }
+  // The panel opens on the active tab: that is its tab from now on.
+  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (active?.id && tabId === null) connect(active.id);
 }
 
 function connect(id) {

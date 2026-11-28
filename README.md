@@ -39,7 +39,7 @@ The subtitles show in Chrome's side panel, not on the video, so nothing covers t
 - **Translate** / **Stop translating** translates the subtitles without the voice; YouTube's audio stays at its own volume. It is hidden while dubbing, since dubbing translates too.
 - **Dub this video** / **Stop dubbing** in the panel works like the player button. **Stop dubbing** stops the translation as well.
 - YouTube's own captions are hidden while translating or dubbing.
-- The panel follows the active tab. On other tabs it says to open a YouTube video.
+- The panel is only on YouTube tabs; other sites have no AI Video Dub panel at all. Each YouTube tab has its own panel, so switching to another tab hides it and switching back shows it again. If a tab leaves YouTube, its panel closes.
 
 ### Summary and Rewrite tabs
 
@@ -106,10 +106,10 @@ For both:
 | `transcript.js` | Pure helpers: caption parsing (json3, srv3, srv1), fragment building, sentence-aware batching, track choice |
 | `content.js` | Runs the dub: transcript, translation queue, voice prefetch (only when dubbing, not for **Translate**), sync loop, player button. Sends the sentences and the current one to the side panel over a port. Also makes and keeps the summary and rewrite when the panel asks |
 | `content.css` | Status badge and button styles. Hides YouTube's captions while dubbing |
-| `sidepanel.*` | Side panel: connects to the active tab's `content.js`; Subtitles, Summary and Rewrite tabs |
+| `sidepanel.*` | Side panel: connects to its tab's `content.js`; Subtitles, Summary and Rewrite tabs |
 | `library.js` | **Add to library**: the chapter link (kept in `chrome.storage.local`), the panel, and the request to Fukurou Library. The same file is in AI Book Reader |
 | `epub.js` | Builds the rewrite's EPUB 3 file (with an EPUB 2 table of contents) in the side panel, as an uncompressed ZIP, with no library |
-| `background.js` | Service worker: AI calls (with retries and batch splitting), the summary of the whole video and the rewrite, Azure Speech synthesis and voice list, SponsorBlock lookup, opening the side panel |
+| `background.js` | Service worker: AI calls (with retries and batch splitting), the summary of the whole video and the rewrite, Azure Speech synthesis and voice list, SponsorBlock lookup, the side panel (turned on only for YouTube tabs, and opened) |
 | `shared.js` | Languages and default voices, AI presets, default settings, side panel fonts (and whether one is installed, by comparing text widths drawn with and without it, or for a font loaded by its full name, whether it loads). 仓耳今楷's five weight files share one family name and all claim the normal weight, so by family name Chrome picks the boldest; each weight is loaded by its full name (`local()` in a `FontFace`) instead |
 | `popup.*`, `options.*`, `ui.css` | Toolbar popup and settings page |
 | `icons/` | `icon.svg` and the PNG sizes made from it |
