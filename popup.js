@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 
 let tabId = null;
+let tabUrl = '';
 let state = null;
 
 init();
@@ -8,6 +9,7 @@ init();
 async function init() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab?.id;
+  tabUrl = tab?.url || '';
   const settings = await getSettings();
 
   for (const lang of LANGUAGES) $('lang').add(new Option(lang.name, lang.name));
@@ -89,7 +91,11 @@ $('panel').addEventListener('click', () => {
   openPanel().then(() => window.close());
 });
 
+// The panel is only on YouTube tabs (see background.js). Enable it for this
+// tab too, without awaiting, so open() still counts as part of the click.
 function openPanel() {
+  if (!/^https:\/\/www\.youtube\.com\//.test(tabUrl)) return Promise.resolve();
+  chrome.sidePanel.setOptions({ tabId, path: 'sidepanel.html', enabled: true }).catch(() => {});
   return chrome.sidePanel.open({ tabId }).catch(() => {});
 }
 

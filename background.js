@@ -13,10 +13,50 @@ class MismatchError extends Error {}
 // open the side panel only when it turns dubbing on.
 const dubbingTabs = new Set();
 
+// ---------- side panel ----------
+
+// The side panel exists only on YouTube tabs. The manifest sets no default
+// panel, so other sites get none: a panel Chrome keeps for every tab can leave
+// part of a newly opened page unclickable.
+const PANEL_PATH = 'sidepanel.html';
+const panelOn = new Map();
+
+function isYouTube(url) {
+  return /^https:\/\/www\.youtube\.com\//.test(url || '');
+}
+
+function setPanel(tabId, url) {
+  const on = isYouTube(url);
+  if (panelOn.get(tabId) === on) return Promise.resolve();
+  panelOn.set(tabId, on);
+  const options = on ? { tabId, path: PANEL_PATH, enabled: true } : { tabId, enabled: false };
+  return chrome.sidePanel.setOptions(options).catch(() => panelOn.delete(tabId));
+}
+
+// Opens the panel on a YouTube tab. Must run while the click or key press
+// still counts, so nothing is awaited before open().
+function openPanel(tabId, url) {
+  setPanel(tabId, url);
+  return chrome.sidePanel.open({ tabId });
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  // A tab's URL is seen only on sites this extension may access; any other
+  // page is not YouTube.
+  if (info.url || info.status === 'loading') setPanel(tabId, tab.url);
+});
+
+async function setPanelsForOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
+  for (const tab of tabs) setPanel(tab.id, tab.url);
+}
+chrome.runtime.onInstalled.addListener(setPanelsForOpenTabs);
+chrome.runtime.onStartup.addListener(setPanelsForOpenTabs);
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // Must open while the click that sent this still counts: before any await.
   if (msg.type === 'openSidePanel') {
-    chrome.sidePanel.open({ tabId: sender.tab.id }).then(
+    openPanel(sender.tab.id, sender.tab.url).then(
       () => sendResponse({ ok: true }),
       (err) => sendResponse({ ok: false, error: err.message }),
     );
@@ -35,13 +75,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => dubbingTabs.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  dubbingTabs.delete(tabId);
+  panelOn.delete(tabId);
+});
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'toggle-dub' && tab?.id) {
     // The subtitles are in the side panel. It can only open right away, in
     // answer to the key press.
-    if (!dubbingTabs.has(tab.id)) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+    if (!dubbingTabs.has(tab.id) && isYouTube(tab.url)) openPanel(tab.id, tab.url).catch(() => {});
     chrome.tabs.sendMessage(tab.id, { type: 'toggle' }).catch(() => {});
   }
 });
